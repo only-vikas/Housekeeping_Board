@@ -1,4 +1,4 @@
-# Housekeeping Board
+# Alpha_Butler
 
 A calm, mobile-first hotel housekeeping ledger and AI guest-request triage board built with **React + TypeScript + Framer Motion** and **FastAPI + SQLAlchemy 2.0 + PostgreSQL (Neon)**.
 
@@ -6,22 +6,30 @@ A calm, mobile-first hotel housekeeping ledger and AI guest-request triage board
 
 ## Key Features
 
-### 1. Live Room Status Board (`Occupied` · `Dirty` · `Ready`)
-- **Hotel Door Welcome Intro (< 4s):** Opens with a 3D-perspective swinging hotel room double-door and brass progress loading bar featuring lighthearted housekeeping copy, then automatically unveils the All Rooms dashboard with zero authentication or button clicks required.
-- **Interactive Housekeeping Fork Cursor:** On desktop fine-pointer devices, replaces the generic pointer with a custom fork-style housekeeping cursor (`HousekeepingCursor`) that responds tactilely to left clicks (tap & emerald ripple), right clicks (polish spin & amber pulse), and scroll up/down direction without disturbing the background UI.
+### 1. Brand Identity & Welcome Experience
+- **Alpha_Butler Emblem & Favicon:** Features the bespoke chamfered brass-bordered concierge bell logo (`Fraunces` wordmark + vector/PNG favicon).
+- **Hotel Door Welcome Intro (< 4s):** Opens with a first-glimpse reveal of the **Alpha_Butler** logo, followed by three lighthearted housekeeping status lines and a brass progress bar over 3D-perspective swinging hotel double doors that automatically unlock into the **All Rooms** board without authentication or button clicks.
+- **Interactive Housekeeping Fork Cursor:** On desktop fine-pointer devices, replaces the generic arrow with a custom fork-style housekeeping cursor (`HousekeepingCursor`) that reacts smoothly to left clicks (tap & emerald ripple), right clicks (polish spin & amber pulse), and scroll up/down gestures without disturbing the background UI.
+
+### 2. Live Room Status Board (`Occupied` · `Dirty` · `Ready`)
 - **Desktop Ledger View:** 3-column layout mirroring how a room moves (`Occupied → Dirty → Ready`) with live counts.
 - **Mobile-First Experience:** Responsive single-column view with segmented status filter pills, 44px+ touch targets, a bottom thumb action dock (`Guest Request` & `Review`), and a drag-to-dismiss **Room Detail Bottom Sheet**.
 - **Framer Motion Choreography:** Shared-element `layoutId` transitions glide room cards smoothly across columns as statuses change, paired with spring-physics drawers, SVG checkmark path animations, and `prefers-reduced-motion` support.
 - **Pre-Seeded Property Data:** Starts idempotently with 10 rooms (`101`–`105`, `201`–`205`) across all three lifecycle states.
 
-### 2. One-or-Two-Tap Housekeeping Workflows
+### 3. One-or-Two-Tap Housekeeping Workflows
 - **Check Out Guest (`Occupied → Dirty`):** Automatically marks the room dirty, clears the guest name, and creates a turnover cleaning task (without creating duplicates).
 - **Complete Cleaning (`Dirty → Ready`):** Tap **Mark Cleaned** on the card or check off the room's cleaning task(s) inside the detail sheet to verify the room as `Ready` with a timestamp.
 - **Check In Guest (`Ready → Occupied`):** Transition inspected rooms back to `Occupied` with an optional guest name.
 - **Cleaner Assignment & Task Management:** Assign or unassign cleaners (`Maya Lin`, `Mateo Cruz`, `Priya Nair`, `Samir Patel`, or custom staff names) and add, toggle, or delete `Cleaning`, `Guest Request`, and `Note` items.
-- **State Integrity:** Invalid transitions (e.g., marking an occupied room cleaned or checking out a vacant room) return clear `409 Conflict` errors; loading, empty, and error states with retry are handled throughout.
+- **State Integrity:** Invalid transitions return clear `409 Conflict` errors; loading, empty, and error states with retry are handled throughout.
 
-### 3. AI Concierge Triage & Staff Review Queue
+### 4. Priority Arrival Ordering (`Arriving Today`)
+- **Priority First:** Rooms marked with a guest arriving today (`arriving_today = true`) automatically float to the top of each column (`Occupied`, `Dirty`, `Ready`), ordered by earliest expected arrival time (`next_arrival_at`).
+- **One-Tap Filtering & Controls:** Filter the board to **Arriving Today** in one tap from the status bar, or toggle `Mark Arriving Today` with an optional incoming guest name inside any room's detail sheet (`PATCH /api/rooms/{id}/priority`).
+- **Smart Lifecycle Rules:** Checking a guest out preserves same-day `arriving_today` priority so urgent turnovers immediately surface at the top of `Dirty`; checking the arriving guest in automatically clears the arrival flag.
+
+### 5. AI Concierge Triage & Staff Review Queue
 - **Natural-Language Parsing:** Converts guest messages such as:
   > *"Can I have extra towels, and please skip cleaning today."*
   into structured tasks (`Deliver extra towels` · `Guest Request`) and notes (`Skip cleaning today` · `Note`) on the target room.
@@ -29,16 +37,6 @@ A calm, mobile-first hotel housekeeping ledger and AI guest-request triage board
 - **Zero Silent Loss & Room Safety Guardrails:**
   - Requests with low confidence (`< AI_CONFIDENCE_THRESHOLD`), missing/ambiguous room numbers, nonexistent rooms (e.g. mistyping `208`), room selection conflicts, vacant-room mismatches, or LLM/network outages are **never guessed or dropped**—they are saved to the **Staff Review Queue** (`needs_review`) where staff can assign the right room, edit items, approve, or dismiss in one tap.
 - **Strict Hotel-Only Domain Guardrail:** Off-topic or general-knowledge queries (e.g. *"What is the capital city of Japan?"*) are ignored immediately (`rejected`) with a hotel-only prompt rather than answered or added to room boards.
-
-### 4. Priority Arrival Ordering (`Arriving Today`)
-- **Priority First:** Rooms marked with a guest arriving today (`arriving_today = true`) automatically float to the top of each column (`Occupied`, `Dirty`, `Ready`), ordered by earliest expected arrival time (`next_arrival_at`).
-- **One-Tap Filtering & Controls:** Filter the board to **Arriving Today** in one tap from the status bar, or toggle `Mark Arriving Today` with an optional incoming guest name inside any room's detail sheet (`PATCH /api/rooms/{id}/priority`).
-- **Smart Lifecycle Rules:** Checking a guest out preserves same-day `arriving_today` priority so urgent turnovers immediately surface at the top of `Dirty`; checking the arriving guest in automatically clears the arrival flag.
-
-### 5. Idempotent & Chronological Booking Event Stream (`Messy Updates`)
-- `POST /api/booking-events` ingests JSON or JSONL booking updates (`checkin` / `checkout`).
-- Deduplicates by `event_id` (including conflicting payloads on the same `event_id`) and orders events per room by `occurred_at`, safely ignoring duplicates (`duplicate_ignored`) and out-of-order late events (`stale_ignored`).
-- Includes a **Booking Feed** drawer in the UI with a persisted event history log (`GET /api/booking-events`) to inspect every applied and ignored event live.
 
 ---
 
@@ -50,7 +48,7 @@ A calm, mobile-first hotel housekeeping ledger and AI guest-request triage board
 | **Backend** | Python, FastAPI, Pydantic v2, SQLAlchemy 2.0, `psycopg` v3, `httpx` |
 | **Database** | Neon PostgreSQL (PgBouncer-compatible URL normalization) with automatic SQLite fallback |
 | **AI Provider** | OpenRouter Chat Completions API (Primary + Fallback NVIDIA Nemotron models) |
-| **Testing** | `pytest` + `respx` (18 backend tests), `Vitest` + React Testing Library (5 frontend UI tests) |
+| **Testing** | `pytest` + `respx` (backend integration & AI guardrail tests), `Vitest` + React Testing Library (frontend UI workflow tests) |
 
 ### Project Structure
 
@@ -62,20 +60,21 @@ housekeeping-board/
 ├── backend/
 │   ├── app/
 │   │   ├── config.py     # Settings & Neon PgBouncer URL normalizer
-│   │   ├── database.py   # SQLAlchemy engine & session management
+│   │   ├── database.py   # SQLAlchemy engine & idempotent column migration
 │   │   ├── main.py       # FastAPI app, lifespan seeding, CORS, exception handlers
-│   │   ├── models.py     # Room, Task, GuestRequest, BookingEvent ORM models
+│   │   ├── models.py     # Room, Task, GuestRequest ORM models
 │   │   ├── schemas.py    # Pydantic request/response schemas
 │   │   ├── seed.py       # Idempotent 10-room seed (101–205)
-│   │   ├── routers/      # health, rooms, tasks, ai_requests, events
+│   │   ├── routers/      # health, rooms, tasks, ai_requests
 │   │   └── services/     # room_service & ai_service
 │   ├── tests/            # pytest integration & edge-case suites
 │   └── requirements.txt
 └── frontend/
+    ├── public/           # favicon.svg & alpha-butler-logo.png
     ├── src/
     │   ├── api.ts        # Typed API client with error extraction
     │   ├── App.tsx       # Main board, filters, mobile dock, toast orchestration
-    │   ├── components/   # RoomCard, RoomDetailSheet, GuestRequestSheet, ReviewQueueSheet, BookingEventsSheet
+    │   ├── components/   # AlphaButlerLogo, WelcomeDoorIntro, HousekeepingCursor, RoomCard, RoomDetailSheet, GuestRequestSheet, ReviewQueueSheet
     │   └── __tests__/    # Vitest end-to-end UI workflow tests
     └── package.json
 ```
@@ -98,8 +97,6 @@ housekeeping-board/
 | `POST` | `/api/guest-requests` | Triage guest message via AI + domain & room safety guards |
 | `GET` | `/api/guest-requests` | List review queue and processed request history |
 | `POST` | `/api/guest-requests/{id}/resolve` | Staff approves (with optional edits) or dismisses a review item |
-| `POST` | `/api/booking-events` | Ingest JSON / JSONL booking updates idempotently |
-| `GET` | `/api/booking-events` | Inspect persisted booking event outcomes |
 
 ---
 

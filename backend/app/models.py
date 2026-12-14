@@ -27,7 +27,6 @@ class Room(Base):
     next_arrival_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     next_guest_name: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
     last_cleaned_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    last_booking_event_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
@@ -81,16 +80,3 @@ class Task(Base):
     completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
     room: Mapped[Room] = relationship("Room", back_populates="tasks")
-
-
-class BookingEvent(Base):
-    __tablename__ = "booking_events"
-
-    event_id: Mapped[str] = mapped_column(String(128), primary_key=True)
-    event_type: Mapped[str] = mapped_column(String(24), nullable=False)
-    room_number: Mapped[str] = mapped_column(String(16), index=True, nullable=False)
-    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    guest_name: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
-    outcome: Mapped[str] = mapped_column(String(32), nullable=False)
-    detail: Mapped[str] = mapped_column(Text, nullable=False)
-    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)

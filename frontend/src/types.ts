@@ -29,7 +29,6 @@ export interface Room {
   next_arrival_at: string | null
   next_guest_name: string | null
   last_cleaned_at: string | null
-  last_booking_event_at: string | null
   created_at: string
   updated_at: string
   tasks: Task[]
@@ -69,24 +68,6 @@ export interface GuestRequestItem {
   created_tasks: Task[]
   created_at: string
   resolved_at: string | null
-}
-
-export interface BookingEventResult {
-  event_id: string
-  type: 'checkin' | 'checkout'
-  room: string
-  occurred_at: string
-  outcome: 'applied' | 'duplicate_ignored' | 'stale_ignored' | 'room_not_found'
-  detail: string
-}
-
-export interface BookingEventBatchOut {
-  processed: number
-  applied: number
-  duplicates_ignored: number
-  stale_ignored: number
-  errors: string[]
-  results: BookingEventResult[]
 }
 
 export interface HealthOut {

@@ -210,7 +210,7 @@ async def _call_openrouter_endpoint(
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
         "HTTP-Referer": "http://localhost:5173",
-        "X-Title": "Housekeeping Board",
+        "X-Title": "Alpha_ Butler",
     }
 
     payload: dict[str, Any] = {

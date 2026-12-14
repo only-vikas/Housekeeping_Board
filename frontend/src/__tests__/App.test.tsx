@@ -19,7 +19,6 @@ function makeRooms(): Room[] {
       next_arrival_at: null,
       next_guest_name: null,
       last_cleaned_at: now,
-      last_booking_event_at: null,
       created_at: now,
       updated_at: now,
       tasks: [],
@@ -36,7 +35,6 @@ function makeRooms(): Room[] {
       next_arrival_at: null,
       next_guest_name: null,
       last_cleaned_at: now,
-      last_booking_event_at: null,
       created_at: now,
       updated_at: now,
       tasks: [
@@ -66,7 +64,6 @@ function makeRooms(): Room[] {
       next_arrival_at: '2026-12-13T14:00:00Z',
       next_guest_name: "Liam O'Connor",
       last_cleaned_at: now,
-      last_booking_event_at: null,
       created_at: now,
       updated_at: now,
       tasks: [],
@@ -171,10 +168,6 @@ describe('Housekeeping Board UI workflows', () => {
           return new Response(JSON.stringify(roomsState.find((r) => r.id === 2)), { status: 200 })
         }
 
-        if (url === '/api/booking-events' && method === 'GET') {
-          return new Response(JSON.stringify([]), { status: 200 })
-        }
-
         if (url === '/api/tasks/11' && method === 'PATCH') {
           const body = JSON.parse(String(init?.body ?? '{}'))
           roomsState = roomsState.map((r) => {
@@ -191,60 +184,6 @@ describe('Housekeeping Board UI workflows', () => {
           const updatedRoom = roomsState.find((r) => r.id === 2)!
           return new Response(
             JSON.stringify({ task: updatedRoom.tasks[0], room: updatedRoom }),
-            { status: 200 },
-          )
-        }
-
-        if (url === '/api/booking-events' && method === 'POST') {
-          roomsState = roomsState.map((r) =>
-            r.room_number === '101'
-              ? { ...r, status: 'dirty', guest_name: null }
-              : r.room_number === '102'
-                ? { ...r, status: 'occupied', guest_name: 'Checked-in Guest' }
-                : r,
-          )
-          return new Response(
-            JSON.stringify({
-              processed: 4,
-              applied: 2,
-              duplicates_ignored: 1,
-              stale_ignored: 1,
-              errors: [],
-              results: [
-                {
-                  event_id: 'e1',
-                  type: 'checkout',
-                  room: '101',
-                  occurred_at: '2027-01-10T10:00:00Z',
-                  outcome: 'applied',
-                  detail: 'Checked out room 101',
-                },
-                {
-                  event_id: 'e1',
-                  type: 'checkout',
-                  room: '101',
-                  occurred_at: '2027-01-10T10:00:00Z',
-                  outcome: 'duplicate_ignored',
-                  detail: 'Duplicate ignored',
-                },
-                {
-                  event_id: 'e2',
-                  type: 'checkin',
-                  room: '102',
-                  occurred_at: '2027-01-10T14:00:00Z',
-                  outcome: 'applied',
-                  detail: 'Checked in room 102',
-                },
-                {
-                  event_id: 'e3',
-                  type: 'checkout',
-                  room: '102',
-                  occurred_at: '2027-01-10T09:00:00Z',
-                  outcome: 'stale_ignored',
-                  detail: 'Stale out-of-order ignored',
-                },
-              ],
-            }),
             { status: 200 },
           )
         }
@@ -486,7 +425,7 @@ describe('Housekeeping Board UI workflows', () => {
     expect(await screen.findByText('101')).toBeInTheDocument()
   })
 
-  it('filters columns by status, completes cleaning task inside room detail sheet, and replays booking events', async () => {
+  it('filters columns by status and completes cleaning task inside room detail sheet', async () => {
     const user = userEvent.setup()
     render(<App introDurationMs={0} />)
 
@@ -509,16 +448,6 @@ describe('Housekeeping Board UI workflows', () => {
       const readyCol = screen.getByRole('region', { name: 'Ready rooms' })
       expect(within(readyCol).getByText('102')).toBeInTheDocument()
     })
-    await user.click(within(detailDialog).getByRole('button', { name: /Close room details/i }))
-
-    // Replay sample 4 booking events via Booking Feed sheet
-    await user.click(screen.getByRole('button', { name: /Booking Feed/i }))
-    const feedDialog = await screen.findByRole('dialog', { name: /Booking event stream simulator/i })
-    await user.click(within(feedDialog).getByRole('button', { name: /Apply Booking Events/i }))
-
-    expect(await within(feedDialog).findByText(/Applied: 2/i)).toBeInTheDocument()
-    expect(within(feedDialog).getByText(/Duplicates ignored: 1/i)).toBeInTheDocument()
-    expect(within(feedDialog).getByText(/Stale ignored: 1/i)).toBeInTheDocument()
   })
 
   it('shows Arriving Today priority filter and lets staff toggle arrival priority', async () => {
@@ -545,21 +474,22 @@ describe('Housekeeping Board UI workflows', () => {
     })
   })
 
-  it('plays the hotel door welcome intro with witty loading bar and auto-opens dashboard', async () => {
-    render(<App introDurationMs={180} />)
+  it('plays the Alpha_ Butler hotel door welcome intro with first-glimpse logo and auto-opens dashboard', async () => {
+    render(<App introDurationMs={200} />)
 
-    // Welcome screen & witty hotel copy appear immediately with no click needed
-    expect(screen.getByRole('status', { name: /Opening Housekeeping Board/i })).toBeInTheDocument()
-    expect(screen.getByText(/Fresh sheets,/i)).toBeInTheDocument()
+    // First glimpse of Alpha_ Butler logo & tagline appears immediately with no click needed
+    const welcome = screen.getByRole('status', { name: /Opening Alpha_ Butler/i })
+    expect(welcome).toBeInTheDocument()
+    expect(within(welcome).getByLabelText('Alpha_ Butler')).toBeInTheDocument()
 
     // Automatically transitions away to reveal All Rooms board under 5s
     await waitFor(
       () => {
         expect(
-          screen.queryByRole('status', { name: /Opening Housekeeping Board/i }),
+          screen.queryByRole('status', { name: /Opening Alpha_ Butler/i }),
         ).not.toBeInTheDocument()
       },
-      { timeout: 2000 },
+      { timeout: 2500 },
     )
     expect(await screen.findByText('101')).toBeInTheDocument()
   })

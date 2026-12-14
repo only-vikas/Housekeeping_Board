@@ -10,7 +10,6 @@ TaskKind = Literal["cleaning", "guest_request", "note"]
 TaskStatus = Literal["open", "completed"]
 TaskSource = Literal["system", "staff", "ai"]
 RequestStatus = Literal["applied", "needs_review", "resolved", "dismissed", "rejected"]
-BookingEventType = Literal["checkin", "checkout"]
 
 
 class TaskOut(BaseModel):
@@ -42,7 +41,6 @@ class RoomOut(BaseModel):
     next_arrival_at: Optional[datetime] = None
     next_guest_name: Optional[str] = None
     last_cleaned_at: Optional[datetime] = None
-    last_booking_event_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
     tasks: list[TaskOut] = []
@@ -195,45 +193,6 @@ class GuestRequestResolveIn(BaseModel):
     room_number: Optional[str] = Field(default=None, max_length=32)
     items: list[ProposedAction] = Field(default_factory=list)
     note: Optional[str] = Field(default=None, max_length=300)
-
-
-class BookingEventIn(BaseModel):
-    event_id: str = Field(..., min_length=1, max_length=128)
-    type: BookingEventType
-    room: str = Field(..., min_length=1, max_length=16)
-    occurred_at: datetime
-    guest_name: Optional[str] = Field(default=None, max_length=120)
-
-    @field_validator("event_id", "room")
-    @classmethod
-    def validate_non_blank(cls, value: str) -> str:
-        trimmed = value.strip()
-        if not trimmed:
-            raise ValueError("Field cannot be blank.")
-        return trimmed
-
-
-class BookingEventBatchIn(BaseModel):
-    events: Optional[list[BookingEventIn]] = None
-    jsonl: Optional[str] = None
-
-
-class BookingEventResultOut(BaseModel):
-    event_id: str
-    type: str
-    room: str
-    occurred_at: datetime
-    outcome: str
-    detail: str
-
-
-class BookingEventBatchOut(BaseModel):
-    processed: int
-    applied: int
-    duplicates_ignored: int
-    stale_ignored: int
-    errors: list[str] = []
-    results: list[BookingEventResultOut] = []
 
 
 class HealthOut(BaseModel):

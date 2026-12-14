@@ -1,7 +1,5 @@
 import type {
   BoardResponse,
-  BookingEventBatchOut,
-  BookingEventResult,
   GuestRequestItem,
   HealthOut,
   ProposedAction,
@@ -165,15 +163,4 @@ export function resolveGuestRequest(
     method: 'POST',
     body: JSON.stringify(payload),
   })
-}
-
-export function ingestBookingEventsJsonl(jsonl: string): Promise<BookingEventBatchOut> {
-  return requestJson<BookingEventBatchOut>('/api/booking-events', {
-    method: 'POST',
-    body: JSON.stringify({ jsonl }),
-  })
-}
-
-export function fetchBookingEvents(): Promise<BookingEventResult[]> {
-  return requestJson<BookingEventResult[]>('/api/booking-events')
 }

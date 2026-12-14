@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 
 from .config import get_settings
 from .database import SessionLocal, create_tables, get_db
-from .routers import ai_requests, events, health, rooms, tasks
+from .routers import ai_requests, health, rooms, tasks
 from .seed import backfill_arrival_priorities_once, seed_initial_rooms
 from .services.room_service import (
     InvalidTransitionError,
@@ -35,9 +35,9 @@ async def lifespan(app_instance: FastAPI):
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
-        title="Housekeeping Board API",
+        title="Alpha_ Butler API",
         version="1.0.0",
-        description="Calm, reliable housekeeping board API with AI guest-request triage.",
+        description="Calm, reliable hotel room operations API with AI guest-request triage.",
         lifespan=lifespan,
     )
 
@@ -71,7 +71,6 @@ def create_app() -> FastAPI:
     app.include_router(rooms.router)
     app.include_router(tasks.router)
     app.include_router(ai_requests.router)
-    app.include_router(events.router)
 
     return app
 

@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   Inbox,
   RefreshCw,
-  Rss,
   Sparkles,
 } from 'lucide-react'
 import {
@@ -17,15 +16,14 @@ import {
   deleteTask,
   fetchBoard,
   fetchGuestRequests,
-  ingestBookingEventsJsonl,
   markRoomCleaned,
   resolveGuestRequest,
   submitGuestRequest,
   updateRoomPriority,
   updateTask,
 } from './api'
+import { AlphaButlerLogo } from './components/AlphaButlerLogo'
 import { BoardSkeleton } from './components/BoardSkeleton'
-import { BookingEventsSheet } from './components/BookingEventsSheet'
 import { GuestRequestSheet } from './components/GuestRequestSheet'
 import { HousekeepingCursor } from './components/HousekeepingCursor'
 import { ReviewQueueSheet } from './components/ReviewQueueSheet'
@@ -57,7 +55,7 @@ interface AppProps {
   introDurationMs?: number
 }
 
-export default function App({ introDurationMs = 3500 }: AppProps) {
+export default function App({ introDurationMs = 3700 }: AppProps) {
   const [board, setBoard] = useState<BoardResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -69,7 +67,6 @@ export default function App({ introDurationMs = 3500 }: AppProps) {
 
   const [guestSheetOpen, setGuestSheetOpen] = useState(false)
   const [reviewSheetOpen, setReviewSheetOpen] = useState(false)
-  const [bookingSheetOpen, setBookingSheetOpen] = useState(false)
 
   const [requests, setRequests] = useState<GuestRequestItem[]>([])
   const [requestsLoading, setRequestsLoading] = useState(false)
@@ -403,17 +400,6 @@ export default function App({ introDurationMs = 3500 }: AppProps) {
     }
   }
 
-  const handleIngestBookingEvents = async (jsonl: string) => {
-    const res = await ingestBookingEventsJsonl(jsonl)
-    await loadBoard(true)
-    pushToast(
-      `Processed ${res.processed} booking event(s)`,
-      'success',
-      `Applied ${res.applied} · Duplicates ${res.duplicates_ignored} · Stale ${res.stale_ignored}`,
-    )
-    return res
-  }
-
   const rooms = board?.rooms ?? []
   const selectedRoom = useMemo(
     () => rooms.find((r) => r.id === selectedRoomId) ?? null,
@@ -439,14 +425,9 @@ export default function App({ introDurationMs = 3500 }: AppProps) {
         <header className="sticky top-0 z-30 border-b border-stoneborder bg-linen/90 backdrop-blur-md">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emeralddeep text-white shadow-sm">
-                <span className="font-serif text-lg font-semibold italic">H</span>
-              </div>
-              <div className="min-w-0">
-                <h1 className="truncate font-serif text-xl font-medium tracking-tight text-obsidian sm:text-2xl">
-                  Housekeeping <span className="italic text-emeraldmid">Board</span>
-                </h1>
-                <p className="truncate text-xs text-stone-500">
+              <AlphaButlerLogo size="sm" tone="dark" />
+              <div className="hidden min-w-0 border-l border-stoneborder pl-3 sm:block">
+                <p className="truncate text-xs font-medium text-stone-600">
                   {board
                     ? `${board.summary.total_rooms} rooms · ${board.summary.dirty} dirty · ${board.summary.ready} ready`
                     : 'Connecting to property ledger...'}
@@ -455,15 +436,6 @@ export default function App({ introDurationMs = 3500 }: AppProps) {
             </div>
 
             <div className="flex items-center gap-2">
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.96 }}
-                onClick={() => setBookingSheetOpen(true)}
-                className="hidden min-h-[40px] items-center gap-1.5 rounded-xl border border-stoneborder bg-travertine px-3 text-xs font-semibold text-stone-700 transition hover:border-stone-400 hover:text-obsidian sm:inline-flex"
-              >
-                <Rss className="h-3.5 w-3.5" />
-                Booking Feed
-              </motion.button>
 
               <motion.button
                 type="button"
@@ -553,15 +525,6 @@ export default function App({ introDurationMs = 3500 }: AppProps) {
                 )
               })}
             </div>
-
-            <button
-              type="button"
-              onClick={() => setBookingSheetOpen(true)}
-              className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-stone-500 hover:text-obsidian sm:hidden"
-            >
-              <Rss className="h-3.5 w-3.5" />
-              Feed
-            </button>
           </div>
         </header>
 
@@ -746,12 +709,6 @@ export default function App({ introDurationMs = 3500 }: AppProps) {
           loading={requestsLoading}
           onClose={() => setReviewSheetOpen(false)}
           onResolve={handleResolveRequest}
-        />
-
-        <BookingEventsSheet
-          open={bookingSheetOpen}
-          onClose={() => setBookingSheetOpen(false)}
-          onIngest={handleIngestBookingEvents}
         />
 
         <ToastStack toasts={toasts} onDismiss={dismissToast} />
