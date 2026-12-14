@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -11,7 +12,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 
-DEFAULT_SQLITE_PATH = BACKEND_ROOT / "housekeeping.db"
+DEFAULT_SQLITE_PATH = (
+    Path("/tmp/housekeeping.db")
+    if os.environ.get("VERCEL")
+    else BACKEND_ROOT / "housekeeping.db"
+)
 DEFAULT_SQLITE_URL = f"sqlite:///{DEFAULT_SQLITE_PATH.as_posix()}"
 
 

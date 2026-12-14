@@ -49,7 +49,10 @@ def _init_database_with_retry(attempts: int = 3, delay_seconds: float = 1.5) -> 
 @asynccontextmanager
 async def lifespan(app_instance: FastAPI):
     if get_db not in app_instance.dependency_overrides:
-        _init_database_with_retry()
+        try:
+            _init_database_with_retry()
+        except Exception as exc:
+            logger.exception("Startup database initialization deferred: %s", exc)
     yield
 
 
@@ -109,6 +112,16 @@ def create_app() -> FastAPI:
             if full_path and candidate.is_file() and dist_root in candidate.parents:
                 return FileResponse(str(candidate))
             return FileResponse(str(dist_root / "index.html"))
+    else:
+
+        @app.get("/", include_in_schema=False)
+        async def root_status():
+            return {
+                "service": "Alpha_ Butler API",
+                "status": "ok",
+                "docs": "/docs",
+                "health": "/api/health",
+            }
 
     return app
 
