@@ -95,6 +95,20 @@ export function assignCleaner(roomId: number, cleaner: string | null): Promise<R
   })
 }
 
+export function updateRoomPriority(
+  roomId: number,
+  payload: {
+    arriving_today: boolean
+    next_arrival_at?: string | null
+    next_guest_name?: string | null
+  },
+): Promise<Room> {
+  return requestJson<Room>(`/api/rooms/${roomId}/priority`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+}
+
 export function addRoomTask(
   roomId: number,
   payload: { title: string; kind: TaskKind; assigned_to?: string | null },

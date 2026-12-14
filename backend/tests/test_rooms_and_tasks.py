@@ -134,3 +134,44 @@ def test_invalid_transitions_and_validation_errors(client: TestClient) -> None:
     assert client.patch("/api/tasks/99999", json={"status": "completed"}).status_code == 404
     # Validation error for blank task
     assert client.post(f"/api/rooms/{room_101['id']}/tasks", json={"title": "   ", "kind": "note"}).status_code == 422
+
+
+def test_priority_rooms_with_guest_arriving_today_sort_first_and_update_on_lifecycle(
+    client: TestClient,
+) -> None:
+    board = client.get("/api/rooms").json()
+    dirty_rooms = [r for r in board["rooms"] if r["status"] == "dirty"]
+    # Seed marks 105 (+2h) and 202 (+4h) as arriving_today=True, while 102 is False
+    assert [r["room_number"] for r in dirty_rooms] == ["105", "202", "102"]
+    assert board["summary"]["arriving_today"] == 4
+
+    # Promote 102 to arriving today with earliest ETA -> moves to very front of Dirty!
+    room_102 = _find_room(board, "102")
+    prio_res = client.patch(
+        f"/api/rooms/{room_102['id']}/priority",
+        json={
+            "arriving_today": True,
+            "next_arrival_at": "2026-12-14T01:00:00Z",
+            "next_guest_name": "Priority Guest",
+        },
+    )
+    assert prio_res.status_code == 200
+    assert prio_res.json()["arriving_today"] is True
+
+    updated_board = client.get("/api/rooms").json()
+    updated_dirty = [r for r in updated_board["rooms"] if r["status"] == "dirty"]
+    assert updated_dirty[0]["room_number"] == "102"
+
+    # Check out room 101 (which has arriving_today=True) -> preserves arrival priority in Dirty
+    room_101 = _find_room(updated_board, "101")
+    assert room_101["arriving_today"] is True
+    checkout_101 = client.post(f"/api/rooms/{room_101['id']}/checkout").json()
+    assert checkout_101["status"] == "dirty"
+    assert checkout_101["arriving_today"] is True
+
+    # Mark room 102 cleaned -> ready, then check in -> clears arriving_today and inherits next_guest_name
+    client.post(f"/api/rooms/{room_102['id']}/mark-cleaned")
+    checkin_102 = client.post(f"/api/rooms/{room_102['id']}/checkin", json={}).json()
+    assert checkin_102["status"] == "occupied"
+    assert checkin_102["arriving_today"] is False
+    assert checkin_102["guest_name"] == "Priority Guest"

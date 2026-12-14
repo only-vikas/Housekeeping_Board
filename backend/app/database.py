@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Generator
 from typing import Any
 
-from sqlalchemy import Engine, create_engine, event
+from sqlalchemy import Engine, create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from .config import get_settings, normalize_database_url
@@ -55,7 +55,39 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
-def create_tables(target_engine: Engine | None = None) -> None:
+def ensure_schema_columns(target_engine: Engine) -> set[str]:
+    """
+    Idempotently add newly introduced columns on existing databases (e.g. Neon Postgres)
+    where Base.metadata.create_all() skips existing tables.
+    Returns the set of column names added during this call.
+    """
+    added: set[str] = set()
+    inspector = inspect(target_engine)
+    if not inspector.has_table("rooms"):
+        return added
+
+    existing_cols = {col["name"] for col in inspector.get_columns("rooms")}
+    is_sqlite = target_engine.dialect.name == "sqlite"
+    ts_type = "DATETIME" if is_sqlite else "TIMESTAMP WITH TIME ZONE"
+
+    migrations: list[tuple[str, str]] = [
+        ("arriving_today", "BOOLEAN NOT NULL DEFAULT FALSE"),
+        ("next_arrival_at", ts_type),
+        ("next_guest_name", "VARCHAR(120)"),
+    ]
+
+    with target_engine.begin() as conn:
+        for col_name, col_type in migrations:
+            if col_name not in existing_cols:
+                conn.execute(text(f"ALTER TABLE rooms ADD COLUMN {col_name} {col_type}"))
+                added.add(col_name)
+
+    return added
+
+
+def create_tables(target_engine: Engine | None = None) -> set[str]:
     from . import models  # noqa: F401
 
-    Base.metadata.create_all(bind=target_engine or engine)
+    active_engine = target_engine or engine
+    Base.metadata.create_all(bind=active_engine)
+    return ensure_schema_columns(active_engine)

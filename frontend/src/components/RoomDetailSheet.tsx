@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
+  CalendarClock,
   Check,
   Clock,
   Loader2,
@@ -18,6 +19,7 @@ import {
   SPRING_SHEET,
   STATUS_META,
   TASK_KIND_META,
+  formatArrivalTime,
   formatRelativeTime,
   useIsMobile,
 } from '../utils'
@@ -31,6 +33,14 @@ interface RoomDetailSheetProps {
   onCheckin: (room: Room, guestName: string) => Promise<void>
   onMarkCleaned: (room: Room) => Promise<void>
   onAssignCleaner: (room: Room, cleaner: string | null) => Promise<void>
+  onUpdatePriority: (
+    room: Room,
+    payload: {
+      arriving_today: boolean
+      next_arrival_at?: string | null
+      next_guest_name?: string | null
+    },
+  ) => Promise<void>
   onToggleTask: (task: Task) => Promise<void>
   onAddTask: (room: Room, title: string, kind: TaskKind) => Promise<void>
   onDeleteTask: (taskId: number) => Promise<void>
@@ -45,6 +55,7 @@ export function RoomDetailSheet({
   onCheckin,
   onMarkCleaned,
   onAssignCleaner,
+  onUpdatePriority,
   onToggleTask,
   onAddTask,
   onDeleteTask,
@@ -55,6 +66,11 @@ export function RoomDetailSheet({
   const [guestNameInput, setGuestNameInput] = useState('')
   const [customCleaner, setCustomCleaner] = useState('')
   const [showCustomCleaner, setShowCustomCleaner] = useState(false)
+  const [arrivalGuestInput, setArrivalGuestInput] = useState('')
+
+  useEffect(() => {
+    setArrivalGuestInput(room?.next_guest_name ?? '')
+  }, [room?.id, room?.next_guest_name])
 
   const handleAddTask = async (e: FormEvent) => {
     e.preventDefault()
@@ -315,6 +331,78 @@ export function RoomDetailSheet({
                     </motion.form>
                   ) : null}
                 </AnimatePresence>
+              </div>
+
+              {/* Arrival Priority Toggle */}
+              <div className="rounded-2xl border border-stoneborder bg-linen p-4 shadow-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-stone-500">
+                      <CalendarClock className="h-3.5 w-3.5 text-emeraldmid" />
+                      Arrival Priority
+                    </p>
+                    <p className="mt-1 text-xs text-stone-600">
+                      {room.arriving_today
+                        ? `Pinned near the top of the board${
+                            room.next_arrival_at
+                              ? ` · ETA ${formatArrivalTime(room.next_arrival_at)}`
+                              : ''
+                          }.`
+                        : 'Mark if a new guest checks into this room today.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() =>
+                      onUpdatePriority(room, {
+                        arriving_today: !room.arriving_today,
+                        next_arrival_at: !room.arriving_today
+                          ? new Date(Date.now() + 2 * 3600 * 1000).toISOString()
+                          : null,
+                        next_guest_name: !room.arriving_today
+                          ? arrivalGuestInput.trim() || null
+                          : null,
+                      })
+                    }
+                    className={`min-h-[38px] shrink-0 rounded-xl border px-3 text-xs font-semibold transition ${
+                      room.arriving_today
+                        ? 'border-emeralddeep bg-emeralddeep text-white hover:bg-emeraldmid'
+                        : 'border-stoneborder bg-travertine text-stone-700 hover:border-stone-400'
+                    }`}
+                  >
+                    {room.arriving_today ? 'Arriving Today ✓' : 'Mark Arriving Today'}
+                  </button>
+                </div>
+
+                {room.arriving_today ? (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault()
+                      await onUpdatePriority(room, {
+                        arriving_today: true,
+                        next_arrival_at: room.next_arrival_at || new Date(Date.now() + 2 * 3600 * 1000).toISOString(),
+                        next_guest_name: arrivalGuestInput.trim() || null,
+                      })
+                    }}
+                    className="mt-3 flex gap-2"
+                  >
+                    <input
+                      type="text"
+                      value={arrivalGuestInput}
+                      onChange={(e) => setArrivalGuestInput(e.target.value)}
+                      placeholder="Incoming guest name (optional)"
+                      className="min-h-[38px] flex-1 rounded-xl border border-stoneborder bg-travertine px-3 text-xs text-obsidian focus:border-emeralddeep focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={isBusy}
+                      className="min-h-[38px] rounded-xl border border-stoneborder bg-travertine px-3 text-xs font-semibold text-obsidian hover:border-stone-400 disabled:opacity-50"
+                    >
+                      Save
+                    </button>
+                  </form>
+                ) : null}
               </div>
 
               {/* Tasks & Guest Notes */}

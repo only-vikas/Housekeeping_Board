@@ -28,10 +28,15 @@ A calm, mobile-first hotel housekeeping ledger and AI guest-request triage board
   - Requests with low confidence (`< AI_CONFIDENCE_THRESHOLD`), missing/ambiguous room numbers, nonexistent rooms (e.g. mistyping `208`), room selection conflicts, vacant-room mismatches, or LLM/network outages are **never guessed or dropped**—they are saved to the **Staff Review Queue** (`needs_review`) where staff can assign the right room, edit items, approve, or dismiss in one tap.
 - **Strict Hotel-Only Domain Guardrail:** Off-topic or general-knowledge queries (e.g. *"What is the capital city of Japan?"*) are ignored immediately (`rejected`) with a hotel-only prompt rather than answered or added to room boards.
 
-### 4. Idempotent & Chronological Booking Event Stream
+### 4. Priority Arrival Ordering (`Arriving Today`)
+- **Priority First:** Rooms marked with a guest arriving today (`arriving_today = true`) automatically float to the top of each column (`Occupied`, `Dirty`, `Ready`), ordered by earliest expected arrival time (`next_arrival_at`).
+- **One-Tap Filtering & Controls:** Filter the board to **Arriving Today** in one tap from the status bar, or toggle `Mark Arriving Today` with an optional incoming guest name inside any room's detail sheet (`PATCH /api/rooms/{id}/priority`).
+- **Smart Lifecycle Rules:** Checking a guest out preserves same-day `arriving_today` priority so urgent turnovers immediately surface at the top of `Dirty`; checking the arriving guest in automatically clears the arrival flag.
+
+### 5. Idempotent & Chronological Booking Event Stream (`Messy Updates`)
 - `POST /api/booking-events` ingests JSON or JSONL booking updates (`checkin` / `checkout`).
-- Deduplicates by `event_id` and orders events per room by `occurred_at`, safely ignoring duplicates (`duplicate_ignored`) and out-of-order stale events (`stale_ignored`).
-- Includes a **Booking Feed** drawer in the UI to test and inspect per-event outcomes live.
+- Deduplicates by `event_id` (including conflicting payloads on the same `event_id`) and orders events per room by `occurred_at`, safely ignoring duplicates (`duplicate_ignored`) and out-of-order late events (`stale_ignored`).
+- Includes a **Booking Feed** drawer in the UI with a persisted event history log (`GET /api/booking-events`) to inspect every applied and ignored event live.
 
 ---
 
@@ -85,12 +90,14 @@ housekeeping-board/
 | `POST` | `/api/rooms/{id}/mark-cleaned` | Complete cleaning tasks and move `dirty → ready` |
 | `POST` | `/api/rooms/{id}/checkin` | Check guest into a `ready` room (`ready → occupied`) |
 | `PATCH` | `/api/rooms/{id}/cleaner` | Assign or clear room cleaner |
+| `PATCH` | `/api/rooms/{id}/priority` | Toggle `arriving_today` priority, ETA, and incoming guest name |
 | `POST` | `/api/rooms/{id}/tasks` | Add a `cleaning`, `guest_request`, or `note` item |
 | `PATCH` | `/api/tasks/{id}` | Toggle task completion (auto-readies room on last cleaning task) |
 | `POST` | `/api/guest-requests` | Triage guest message via AI + domain & room safety guards |
 | `GET` | `/api/guest-requests` | List review queue and processed request history |
 | `POST` | `/api/guest-requests/{id}/resolve` | Staff approves (with optional edits) or dismisses a review item |
 | `POST` | `/api/booking-events` | Ingest JSON / JSONL booking updates idempotently |
+| `GET` | `/api/booking-events` | Inspect persisted booking event outcomes |
 
 ---
 

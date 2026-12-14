@@ -38,6 +38,9 @@ class RoomOut(BaseModel):
     status: RoomStatus
     guest_name: Optional[str] = None
     assigned_cleaner: Optional[str] = None
+    arriving_today: bool = False
+    next_arrival_at: Optional[datetime] = None
+    next_guest_name: Optional[str] = None
     last_cleaned_at: Optional[datetime] = None
     last_booking_event_at: Optional[datetime] = None
     created_at: datetime
@@ -49,6 +52,7 @@ class BoardSummary(BaseModel):
     occupied: int
     dirty: int
     ready: int
+    arriving_today: int = 0
     needs_review: int
     total_rooms: int
 
@@ -57,6 +61,20 @@ class BoardResponse(BaseModel):
     rooms: list[RoomOut]
     summary: BoardSummary
     cleaners: list[str]
+
+
+class RoomPriorityIn(BaseModel):
+    arriving_today: bool
+    next_arrival_at: Optional[datetime] = None
+    next_guest_name: Optional[str] = Field(default=None, max_length=120)
+
+    @field_validator("next_guest_name")
+    @classmethod
+    def normalize_next_guest_name(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        trimmed = value.strip()
+        return trimmed if trimmed else None
 
 
 class AssignCleanerIn(BaseModel):

@@ -54,3 +54,34 @@ def test_booking_events_rejects_empty_and_handles_partial_malformed_lines(client
     data = res.json()
     assert data["applied"] == 1
     assert len(data["errors"]) == 1
+
+
+def test_messy_updates_conflicting_duplicate_and_checkin_clears_priority_and_stale_clean_task(
+    client: TestClient,
+) -> None:
+    # Seeded Room 102 is dirty with open system cleaning task; Room 103 is ready with arriving_today=True
+    batch = [
+        {"event_id": "m1", "type": "checkin", "room": "102", "occurred_at": "2027-01-12T15:00:00Z"},
+        # Duplicate event_id m1 with conflicting payload must still be safely ignored
+        {"event_id": "m1", "type": "checkout", "room": "102", "occurred_at": "2027-01-12T16:00:00Z"},
+        # Checkin on 103 clears arriving_today
+        {"event_id": "m2", "type": "checkin", "room": "103", "occurred_at": "2027-01-12T15:30:00Z"},
+    ]
+    res = client.post("/api/booking-events", json={"events": batch})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["applied"] == 2
+    assert body["duplicates_ignored"] == 1
+    assert "conflicting payload ignored" in body["results"][1]["detail"].lower()
+
+    board = client.get("/api/rooms").json()
+    room_102 = next(r for r in board["rooms"] if r["room_number"] == "102")
+    room_103 = next(r for r in board["rooms"] if r["room_number"] == "103")
+    assert room_102["status"] == "occupied"
+    assert [t for t in room_102["tasks"] if t["kind"] == "cleaning" and t["status"] == "open"] == []
+    assert room_103["status"] == "occupied"
+    assert room_103["arriving_today"] is False
+
+    # Persisted event history endpoint returns recorded outcomes
+    history = client.get("/api/booking-events").json()
+    assert any(item["event_id"] == "m1" and item["outcome"] == "applied" for item in history)

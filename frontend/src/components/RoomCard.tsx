@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion'
 import {
   ArrowRight,
+  CalendarClock,
   Check,
   ChevronRight,
   Clock,
@@ -11,7 +12,13 @@ import {
   UserX,
 } from 'lucide-react'
 import type { Room } from '../types'
-import { SPRING_CARD, STATUS_META, TASK_KIND_META, formatRelativeTime } from '../utils'
+import {
+  SPRING_CARD,
+  STATUS_META,
+  TASK_KIND_META,
+  formatArrivalTime,
+  formatRelativeTime,
+} from '../utils'
 
 interface RoomCardProps {
   room: Room
@@ -34,6 +41,7 @@ export function RoomCard({
   const openTasks = room.tasks.filter((t) => t.status === 'open')
   const visibleTasks = openTasks.slice(0, 2)
   const extraCount = openTasks.length - visibleTasks.length
+  const arrivalTimeLabel = formatArrivalTime(room.next_arrival_at)
 
   return (
     <motion.article
@@ -48,14 +56,18 @@ export function RoomCard({
       onClick={() => onSelect(room)}
       role="button"
       tabIndex={0}
-      aria-label={`Room ${room.room_number}, ${meta.label}`}
+      aria-label={`Room ${room.room_number}, ${meta.label}${room.arriving_today ? ', Arriving today' : ''}`}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault()
           onSelect(room)
         }
       }}
-      className="group relative cursor-pointer overflow-hidden rounded-2xl border border-stoneborder bg-linen p-4 shadow-[0_1px_2px_rgba(22,26,23,0.04)] transition-shadow hover:border-stone-400/70 hover:shadow-[0_10px_24px_-12px_rgba(22,26,23,0.16)] focus:outline-none focus:ring-2 focus:ring-emeralddeep/40"
+      className={`group relative cursor-pointer overflow-hidden rounded-2xl border bg-linen p-4 shadow-[0_1px_2px_rgba(22,26,23,0.04)] transition-shadow hover:border-stone-400/70 hover:shadow-[0_10px_24px_-12px_rgba(22,26,23,0.16)] focus:outline-none focus:ring-2 focus:ring-emeralddeep/40 ${
+        room.arriving_today
+          ? 'border-emeraldmid/45 ring-1 ring-emeraldmid/15'
+          : 'border-stoneborder'
+      }`}
     >
       {/* Subtle vertical status rail */}
       <div className={`absolute bottom-0 left-0 top-0 w-1 ${meta.railClass}`} />
@@ -89,8 +101,16 @@ export function RoomCard({
           </span>
         </div>
 
-        {/* Cleaner assignment row */}
+        {/* Cleaner assignment + Arrival priority row */}
         <div className="mt-3 flex flex-wrap items-center gap-2">
+          {room.arriving_today ? (
+            <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emeralddeep">
+              <CalendarClock className="h-3.5 w-3.5 text-emeraldmid" />
+              Arriving today
+              {arrivalTimeLabel ? ` · ${arrivalTimeLabel}` : ''}
+            </span>
+          ) : null}
+
           <span
             className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium ${
               room.assigned_cleaner
@@ -113,6 +133,12 @@ export function RoomCard({
             </span>
           ) : null}
         </div>
+
+        {room.arriving_today && room.next_guest_name ? (
+          <p className="mt-1.5 text-xs text-stone-600">
+            Incoming guest: <span className="font-medium text-obsidian">{room.next_guest_name}</span>
+          </p>
+        ) : null}
 
         {/* Active Tasks & Guest Notes */}
         {visibleTasks.length > 0 ? (

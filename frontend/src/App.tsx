@@ -21,6 +21,7 @@ import {
   markRoomCleaned,
   resolveGuestRequest,
   submitGuestRequest,
+  updateRoomPriority,
   updateTask,
 } from './api'
 import { BoardSkeleton } from './components/BoardSkeleton'
@@ -40,9 +41,9 @@ import type {
   TaskKind,
   ToastItem,
 } from './types'
-import { SPRING_PILL, STATUS_META } from './utils'
+import { SPRING_PILL, STATUS_META, sortRoomsByPriority } from './utils'
 
-type FilterOption = 'all' | RoomStatus
+type FilterOption = 'all' | 'arriving_today' | RoomStatus
 
 const COLUMNS: { status: RoomStatus; nextHint?: string }[] = [
   { status: 'occupied', nextHint: 'Guest checks out →' },
@@ -152,7 +153,9 @@ export default function App() {
   const applyUpdatedRoom = useCallback((updated: Room) => {
     setBoard((prev) => {
       if (!prev) return prev
-      const nextRooms = prev.rooms.map((r) => (r.id === updated.id ? updated : r))
+      const nextRooms = sortRoomsByPriority(
+        prev.rooms.map((r) => (r.id === updated.id ? updated : r)),
+      )
       const cleaners = [...prev.cleaners]
       if (updated.assigned_cleaner && !cleaners.includes(updated.assigned_cleaner)) {
         cleaners.push(updated.assigned_cleaner)
@@ -165,6 +168,7 @@ export default function App() {
           occupied: nextRooms.filter((r) => r.status === 'occupied').length,
           dirty: nextRooms.filter((r) => r.status === 'dirty').length,
           ready: nextRooms.filter((r) => r.status === 'ready').length,
+          arriving_today: nextRooms.filter((r) => r.arriving_today).length,
           total_rooms: nextRooms.length,
         },
       }
@@ -248,6 +252,36 @@ export default function App() {
     } catch (err) {
       pushToast(
         `Could not update cleaner`,
+        'error',
+        err instanceof Error ? err.message : undefined,
+      )
+    } finally {
+      setRoomBusy(room.id, false)
+    }
+  }
+
+  const handleUpdatePriority = async (
+    room: Room,
+    payload: {
+      arriving_today: boolean
+      next_arrival_at?: string | null
+      next_guest_name?: string | null
+    },
+  ) => {
+    setRoomBusy(room.id, true)
+    try {
+      const updated = await updateRoomPriority(room.id, payload)
+      applyUpdatedRoom(updated)
+      pushToast(
+        updated.arriving_today
+          ? `Room ${room.room_number} prioritized`
+          : `Cleared arrival priority on Room ${room.room_number}`,
+        updated.arriving_today ? 'success' : 'info',
+        updated.arriving_today ? 'Shown at the top of its column.' : undefined,
+      )
+    } catch (err) {
+      pushToast(
+        'Could not update arrival priority',
         'error',
         err instanceof Error ? err.message : undefined,
       )
@@ -382,7 +416,7 @@ export default function App() {
 
   const visibleColumns = useMemo(
     () =>
-      filter === 'all'
+      filter === 'all' || filter === 'arriving_today'
         ? COLUMNS
         : COLUMNS.filter((col) => col.status === filter),
     [filter],
@@ -474,6 +508,7 @@ export default function App() {
               {(
                 [
                   { key: 'all', label: 'All Rooms', count: board?.summary.total_rooms ?? 0 },
+                  { key: 'arriving_today', label: 'Arriving Today', count: board?.summary.arriving_today ?? 0 },
                   { key: 'occupied', label: 'Occupied', count: board?.summary.occupied ?? 0 },
                   { key: 'dirty', label: 'Dirty', count: board?.summary.dirty ?? 0 },
                   { key: 'ready', label: 'Ready', count: board?.summary.ready ?? 0 },
@@ -557,7 +592,11 @@ export default function App() {
               >
                 {visibleColumns.map((col) => {
                   const meta = STATUS_META[col.status]
-                  const colRooms = rooms.filter((r) => r.status === col.status)
+                  const colRooms = rooms.filter(
+                    (r) =>
+                      r.status === col.status &&
+                      (filter !== 'arriving_today' || r.arriving_today),
+                  )
 
                   return (
                     <section
@@ -677,6 +716,7 @@ export default function App() {
           onCheckin={handleCheckin}
           onMarkCleaned={handleMarkCleaned}
           onAssignCleaner={handleAssignCleaner}
+          onUpdatePriority={handleUpdatePriority}
           onToggleTask={handleToggleTask}
           onAddTask={handleAddTask}
           onDeleteTask={handleDeleteTask}

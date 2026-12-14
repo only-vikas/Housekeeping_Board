@@ -14,6 +14,7 @@ from ..schemas import (
     BookingEventBatchOut,
     BookingEventIn,
     BookingEventResultOut,
+    RoomPriorityIn,
     TaskCreateIn,
     TaskUpdateIn,
 )
@@ -82,6 +83,12 @@ def _ensure_open_cleaning_task(db: Session, room: Room, source: str = "system") 
     return task
 
 
+def _room_priority_sort_key(room: Room) -> tuple[bool, datetime, str]:
+    max_dt = datetime.max.replace(tzinfo=timezone.utc)
+    arrival_dt = as_utc(room.next_arrival_at) or max_dt
+    return (not bool(room.arriving_today), arrival_dt, room.room_number)
+
+
 def get_board_state(db: Session) -> BoardResponse:
     rooms = list(
         db.scalars(
@@ -90,10 +97,12 @@ def get_board_state(db: Session) -> BoardResponse:
             .order_by(Room.room_number.asc())
         ).all()
     )
+    rooms.sort(key=_room_priority_sort_key)
 
     occupied = sum(1 for r in rooms if r.status == "occupied")
     dirty = sum(1 for r in rooms if r.status == "dirty")
     ready = sum(1 for r in rooms if r.status == "ready")
+    arriving_today = sum(1 for r in rooms if r.arriving_today)
     needs_review = (
         db.scalar(
             select(func.count())
@@ -114,6 +123,7 @@ def get_board_state(db: Session) -> BoardResponse:
             occupied=occupied,
             dirty=dirty,
             ready=ready,
+            arriving_today=arriving_today,
             needs_review=needs_review,
             total_rooms=len(rooms),
         ),
@@ -152,7 +162,27 @@ def checkin_room(db: Session, room_id: int, guest_name: Optional[str] = None) ->
 
     now = utcnow()
     room.status = "occupied"
-    room.guest_name = guest_name or "Checked-in Guest"
+    room.guest_name = guest_name or room.next_guest_name or "Checked-in Guest"
+    room.arriving_today = False
+    room.next_arrival_at = None
+    room.next_guest_name = None
+    room.updated_at = now
+    db.commit()
+    return _load_room(db, room_id)
+
+
+def update_room_priority(
+    db: Session, room_id: int, payload: RoomPriorityIn
+) -> Room:
+    room = _load_room(db, room_id)
+    now = utcnow()
+    room.arriving_today = payload.arriving_today
+    if payload.arriving_today:
+        room.next_arrival_at = as_utc(payload.next_arrival_at)
+        room.next_guest_name = payload.next_guest_name
+    else:
+        room.next_arrival_at = None
+        room.next_guest_name = None
     room.updated_at = now
     db.commit()
     return _load_room(db, room_id)
@@ -315,6 +345,16 @@ def ingest_booking_events(
         )
         if existing_event is not None:
             dup_count += 1
+            same_payload = (
+                existing_event.event_type == event.type
+                and existing_event.room_number == event.room
+                and as_utc(existing_event.occurred_at) == event_time
+            )
+            dup_detail = (
+                f"Event '{event.event_id}' was already processed earlier."
+                if same_payload
+                else f"Event '{event.event_id}' was already processed earlier (conflicting payload ignored)."
+            )
             results.append(
                 BookingEventResultOut(
                     event_id=event.event_id,
@@ -322,7 +362,7 @@ def ingest_booking_events(
                     room=event.room,
                     occurred_at=event_time,
                     outcome="duplicate_ignored",
-                    detail=f"Event '{event.event_id}' was already processed earlier.",
+                    detail=dup_detail,
                 )
             )
             continue
@@ -430,9 +470,16 @@ def ingest_booking_events(
             detail = f"Checked out room {room.room_number} -> marked dirty and ensured cleaning task."
         else:
             room.status = "occupied"
-            room.guest_name = event.guest_name or room.guest_name or "Checked-in Guest"
+            room.guest_name = event.guest_name or room.next_guest_name or room.guest_name or "Checked-in Guest"
+            room.arriving_today = False
+            room.next_arrival_at = None
+            room.next_guest_name = None
             room.updated_at = now
             room.last_booking_event_at = event_time
+            for t in room.tasks:
+                if t.kind == "cleaning" and t.status == "open" and t.source == "system":
+                    t.status = "completed"
+                    t.completed_at = now
             detail = f"Checked in room {room.room_number} -> marked occupied."
 
         record = BookingEvent(

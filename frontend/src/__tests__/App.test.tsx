@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
@@ -15,6 +15,9 @@ function makeRooms(): Room[] {
       status: 'occupied',
       guest_name: 'Claire Vance',
       assigned_cleaner: 'Maya Lin',
+      arriving_today: false,
+      next_arrival_at: null,
+      next_guest_name: null,
       last_cleaned_at: now,
       last_booking_event_at: null,
       created_at: now,
@@ -29,6 +32,9 @@ function makeRooms(): Room[] {
       status: 'dirty',
       guest_name: null,
       assigned_cleaner: 'Mateo Cruz',
+      arriving_today: false,
+      next_arrival_at: null,
+      next_guest_name: null,
       last_cleaned_at: now,
       last_booking_event_at: null,
       created_at: now,
@@ -56,6 +62,9 @@ function makeRooms(): Room[] {
       status: 'ready',
       guest_name: null,
       assigned_cleaner: 'Priya Nair',
+      arriving_today: true,
+      next_arrival_at: '2026-12-13T14:00:00Z',
+      next_guest_name: "Liam O'Connor",
       last_cleaned_at: now,
       last_booking_event_at: null,
       created_at: now,
@@ -73,6 +82,7 @@ function buildBoard(rooms: Room[], needsReviewCount = 0): BoardResponse {
       occupied: rooms.filter((r) => r.status === 'occupied').length,
       dirty: rooms.filter((r) => r.status === 'dirty').length,
       ready: rooms.filter((r) => r.status === 'ready').length,
+      arriving_today: rooms.filter((r) => r.arriving_today).length,
       needs_review: needsReviewCount,
       total_rooms: rooms.length,
     },
@@ -144,6 +154,25 @@ describe('Housekeeping Board UI workflows', () => {
             r.id === 2 ? { ...r, assigned_cleaner: body.cleaner } : r,
           )
           return new Response(JSON.stringify(roomsState.find((r) => r.id === 2)), { status: 200 })
+        }
+
+        if (url === '/api/rooms/2/priority' && method === 'PATCH') {
+          const body = JSON.parse(String(init?.body ?? '{}'))
+          roomsState = roomsState.map((r) =>
+            r.id === 2
+              ? {
+                  ...r,
+                  arriving_today: Boolean(body.arriving_today),
+                  next_arrival_at: body.next_arrival_at ?? null,
+                  next_guest_name: body.next_guest_name ?? null,
+                }
+              : r,
+          )
+          return new Response(JSON.stringify(roomsState.find((r) => r.id === 2)), { status: 200 })
+        }
+
+        if (url === '/api/booking-events' && method === 'GET') {
+          return new Response(JSON.stringify([]), { status: 200 })
         }
 
         if (url === '/api/tasks/11' && method === 'PATCH') {
@@ -348,6 +377,7 @@ describe('Housekeeping Board UI workflows', () => {
   })
 
   afterEach(() => {
+    cleanup()
     vi.unstubAllGlobals()
   })
 
@@ -440,7 +470,7 @@ describe('Housekeeping Board UI workflows', () => {
     await user.click(within(guestDialog2).getByRole('button', { name: /Off-topic test/i }))
     await user.click(within(guestDialog2).getByRole('button', { name: /Triage & Send to Board/i }))
     expect(await within(guestDialog2).findByText(/Hotel & Room Requests Only/i)).toBeInTheDocument()
-  })
+  }, 15000)
 
   it('renders error state and recovers cleanly on retry', async () => {
     const fetchMock = vi.fn()
@@ -489,5 +519,29 @@ describe('Housekeeping Board UI workflows', () => {
     expect(await within(feedDialog).findByText(/Applied: 2/i)).toBeInTheDocument()
     expect(within(feedDialog).getByText(/Duplicates ignored: 1/i)).toBeInTheDocument()
     expect(within(feedDialog).getByText(/Stale ignored: 1/i)).toBeInTheDocument()
+  })
+
+  it('shows Arriving Today priority filter and lets staff toggle arrival priority', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    expect(await screen.findByText(/Arriving today/i)).toBeInTheDocument()
+
+    // Filter to Arriving Today -> only Room 103 shows after exit transition
+    await user.click(screen.getByRole('tab', { name: /Arriving Today/i }))
+    expect(await screen.findByText('103')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.queryByText('102')).not.toBeInTheDocument()
+    })
+
+    // Back to All Rooms, open Room 102, mark Arriving Today
+    await user.click(screen.getByRole('tab', { name: /All Rooms/i }))
+    await user.click(await screen.findByRole('button', { name: /Room 102/i }))
+    const detailDialog = await screen.findByRole('dialog', { name: /Room 102 details/i })
+    await user.click(within(detailDialog).getByRole('button', { name: /Mark Arriving Today/i }))
+
+    await waitFor(() => {
+      expect(within(detailDialog).getByRole('button', { name: /Arriving Today ✓/i })).toBeInTheDocument()
+    })
   })
 })

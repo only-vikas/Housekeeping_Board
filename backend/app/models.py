@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -23,6 +23,9 @@ class Room(Base):
     status: Mapped[str] = mapped_column(String(16), index=True, nullable=False, default="ready")
     guest_name: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
     assigned_cleaner: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    arriving_today: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    next_arrival_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    next_guest_name: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
     last_cleaned_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     last_booking_event_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)

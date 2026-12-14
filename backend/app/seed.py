@@ -34,6 +34,9 @@ def seed_initial_rooms(db: Session) -> int:
             "status": "occupied",
             "guest_name": "Claire Vance",
             "assigned_cleaner": "Maya Lin",
+            "arriving_today": True,
+            "next_arrival_at": now + timedelta(hours=5),
+            "next_guest_name": "Sofia Reyes",
             "last_cleaned_at": now - timedelta(hours=18),
             "tasks": [],
         },
@@ -44,6 +47,9 @@ def seed_initial_rooms(db: Session) -> int:
             "status": "dirty",
             "guest_name": None,
             "assigned_cleaner": "Mateo Cruz",
+            "arriving_today": False,
+            "next_arrival_at": None,
+            "next_guest_name": None,
             "last_cleaned_at": now - timedelta(days=2),
             "tasks": [
                 {
@@ -62,6 +68,9 @@ def seed_initial_rooms(db: Session) -> int:
             "status": "ready",
             "guest_name": None,
             "assigned_cleaner": "Priya Nair",
+            "arriving_today": True,
+            "next_arrival_at": now + timedelta(hours=1, minutes=30),
+            "next_guest_name": "Liam O'Connor",
             "last_cleaned_at": now - timedelta(hours=2),
             "tasks": [],
         },
@@ -72,6 +81,9 @@ def seed_initial_rooms(db: Session) -> int:
             "status": "occupied",
             "guest_name": "Marcus & Hannah Cole",
             "assigned_cleaner": "Samir Patel",
+            "arriving_today": False,
+            "next_arrival_at": None,
+            "next_guest_name": None,
             "last_cleaned_at": now - timedelta(days=1),
             "tasks": [
                 {
@@ -90,6 +102,9 @@ def seed_initial_rooms(db: Session) -> int:
             "status": "dirty",
             "guest_name": None,
             "assigned_cleaner": None,
+            "arriving_today": True,
+            "next_arrival_at": now + timedelta(hours=2),
+            "next_guest_name": "Devon Brooks",
             "last_cleaned_at": now - timedelta(days=1, hours=6),
             "tasks": [
                 {
@@ -108,6 +123,9 @@ def seed_initial_rooms(db: Session) -> int:
             "status": "occupied",
             "guest_name": "Dr. Aris Thorne",
             "assigned_cleaner": "Maya Lin",
+            "arriving_today": False,
+            "next_arrival_at": None,
+            "next_guest_name": None,
             "last_cleaned_at": now - timedelta(hours=20),
             "tasks": [
                 {
@@ -126,6 +144,9 @@ def seed_initial_rooms(db: Session) -> int:
             "status": "dirty",
             "guest_name": None,
             "assigned_cleaner": "Priya Nair",
+            "arriving_today": True,
+            "next_arrival_at": now + timedelta(hours=4),
+            "next_guest_name": "Nadia Vance",
             "last_cleaned_at": now - timedelta(days=3),
             "tasks": [
                 {
@@ -151,6 +172,9 @@ def seed_initial_rooms(db: Session) -> int:
             "status": "ready",
             "guest_name": None,
             "assigned_cleaner": "Mateo Cruz",
+            "arriving_today": False,
+            "next_arrival_at": None,
+            "next_guest_name": None,
             "last_cleaned_at": now - timedelta(hours=1),
             "tasks": [],
         },
@@ -161,6 +185,9 @@ def seed_initial_rooms(db: Session) -> int:
             "status": "occupied",
             "guest_name": "Sora Takahashi",
             "assigned_cleaner": None,
+            "arriving_today": False,
+            "next_arrival_at": None,
+            "next_guest_name": None,
             "last_cleaned_at": now - timedelta(hours=16),
             "tasks": [],
         },
@@ -171,6 +198,9 @@ def seed_initial_rooms(db: Session) -> int:
             "status": "ready",
             "guest_name": None,
             "assigned_cleaner": "Samir Patel",
+            "arriving_today": False,
+            "next_arrival_at": None,
+            "next_guest_name": None,
             "last_cleaned_at": now - timedelta(minutes=45),
             "tasks": [],
         },
@@ -184,6 +214,9 @@ def seed_initial_rooms(db: Session) -> int:
             status=item["status"],
             guest_name=item["guest_name"],
             assigned_cleaner=item["assigned_cleaner"],
+            arriving_today=item["arriving_today"],
+            next_arrival_at=item["next_arrival_at"],
+            next_guest_name=item["next_guest_name"],
             last_cleaned_at=item["last_cleaned_at"],
         )
         db.add(room)
@@ -202,3 +235,25 @@ def seed_initial_rooms(db: Session) -> int:
 
     db.commit()
     return len(seed_rooms)
+
+
+def backfill_arrival_priorities_once(db: Session) -> None:
+    """
+    One-time helper when migrating an existing DB to the Priority feature:
+    marks sample arrivals on rooms 101, 103, 105, and 202 so Priority sorting
+    is immediately visible without modifying existing room statuses or tasks.
+    """
+    now = datetime.now(timezone.utc)
+    defaults = {
+        "101": (now + timedelta(hours=5), "Sofia Reyes"),
+        "103": (now + timedelta(hours=1, minutes=30), "Liam O'Connor"),
+        "105": (now + timedelta(hours=2), "Devon Brooks"),
+        "202": (now + timedelta(hours=4), "Nadia Vance"),
+    }
+    rooms = list(db.scalars(select(Room).where(Room.room_number.in_(list(defaults.keys())))).all())
+    for room in rooms:
+        arrival_at, guest = defaults[room.room_number]
+        room.arriving_today = True
+        room.next_arrival_at = arrival_at
+        room.next_guest_name = guest
+    db.commit()

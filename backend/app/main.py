@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from .config import get_settings
 from .database import SessionLocal, create_tables, get_db
 from .routers import ai_requests, events, health, rooms, tasks
-from .seed import seed_initial_rooms
+from .seed import backfill_arrival_priorities_once, seed_initial_rooms
 from .services.room_service import (
     InvalidTransitionError,
     RequestNotFoundError,
@@ -21,10 +21,12 @@ from .services.room_service import (
 @asynccontextmanager
 async def lifespan(app_instance: FastAPI):
     if get_db not in app_instance.dependency_overrides:
-        create_tables()
+        added_cols = create_tables()
         db = SessionLocal()
         try:
-            seed_initial_rooms(db)
+            inserted = seed_initial_rooms(db)
+            if inserted == 0 and "arriving_today" in added_cols:
+                backfill_arrival_priorities_once(db)
         finally:
             db.close()
     yield

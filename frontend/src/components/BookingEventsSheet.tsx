@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Loader2, Play, RefreshCw, X } from 'lucide-react'
-import type { BookingEventBatchOut } from '../types'
-import { SPRING_SHEET, useIsMobile } from '../utils'
+import { History, Loader2, Play, RefreshCw, X } from 'lucide-react'
+import { fetchBookingEvents } from '../api'
+import type { BookingEventBatchOut, BookingEventResult } from '../types'
+import { SPRING_SHEET, formatRelativeTime, useIsMobile } from '../utils'
 
 interface BookingEventsSheetProps {
   open: boolean
@@ -25,6 +26,26 @@ export function BookingEventsSheet({
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [batchResult, setBatchResult] = useState<BookingEventBatchOut | null>(null)
+  const [history, setHistory] = useState<BookingEventResult[]>([])
+  const [historyLoading, setHistoryLoading] = useState(false)
+
+  const loadHistory = async () => {
+    setHistoryLoading(true)
+    try {
+      const items = await fetchBookingEvents()
+      setHistory(items)
+    } catch {
+      // Non-blocking history preview
+    } finally {
+      setHistoryLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (open) {
+      void loadHistory()
+    }
+  }, [open])
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -34,6 +55,7 @@ export function BookingEventsSheet({
     try {
       const res = await onIngest(jsonl)
       setBatchResult(res)
+      await loadHistory()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to process booking events.')
     } finally {
@@ -181,6 +203,49 @@ export function BookingEventsSheet({
                   </div>
                 </motion.div>
               ) : null}
+
+              {/* Persisted Booking Event Ledger */}
+              <div className="rounded-2xl border border-stoneborder bg-linen p-4">
+                <div className="mb-2.5 flex items-center justify-between">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-stone-500">
+                    <History className="h-3.5 w-3.5" />
+                    Persisted Event Log ({history.length})
+                  </p>
+                  {historyLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin text-stone-400" /> : null}
+                </div>
+                {history.length === 0 ? (
+                  <p className="text-xs text-stone-500">No booking events recorded yet.</p>
+                ) : (
+                  <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1">
+                    {history.map((item) => (
+                      <div
+                        key={`${item.event_id}-${item.occurred_at}-${item.outcome}`}
+                        className="flex flex-col gap-1 rounded-xl border border-stone-200 bg-travertine/50 px-3 py-2 text-xs sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-mono font-semibold text-obsidian">
+                            {item.event_id} · Room {item.room} · {item.type}
+                          </p>
+                          <p className="truncate text-[11px] text-stone-500">
+                            {item.detail} ({formatRelativeTime(item.occurred_at)})
+                          </p>
+                        </div>
+                        <span
+                          className={`inline-flex w-fit shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                            item.outcome === 'applied'
+                              ? 'bg-emerald-100 text-emerald-900'
+                              : item.outcome === 'stale_ignored'
+                                ? 'bg-amber-100 text-amber-900'
+                                : 'bg-stone-200 text-stone-800'
+                          }`}
+                        >
+                          {item.outcome}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </motion.section>
         </div>

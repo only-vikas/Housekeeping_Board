@@ -25,6 +25,9 @@ export interface Room {
   status: RoomStatus
   guest_name: string | null
   assigned_cleaner: string | null
+  arriving_today: boolean
+  next_arrival_at: string | null
+  next_guest_name: string | null
   last_cleaned_at: string | null
   last_booking_event_at: string | null
   created_at: string
@@ -36,6 +39,7 @@ export interface BoardSummary {
   occupied: number
   dirty: number
   ready: number
+  arriving_today: number
   needs_review: number
   total_rooms: number
 }

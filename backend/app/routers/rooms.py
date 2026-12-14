@@ -9,6 +9,7 @@ from ..schemas import (
     BoardResponse,
     CheckInIn,
     RoomOut,
+    RoomPriorityIn,
     TaskCreateIn,
     TaskOut,
 )
@@ -54,6 +55,15 @@ def assign_cleaner(
     db: Session = Depends(get_db),
 ) -> RoomOut:
     return room_service.assign_cleaner(db, room_id, payload.cleaner)
+
+
+@router.patch("/{room_id}/priority", response_model=RoomOut)
+def update_priority(
+    room_id: int,
+    payload: RoomPriorityIn,
+    db: Session = Depends(get_db),
+) -> RoomOut:
+    return room_service.update_room_priority(db, room_id, payload)
 
 
 @router.post(

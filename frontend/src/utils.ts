@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { RoomStatus, TaskKind } from './types'
+import type { Room, RoomStatus, TaskKind } from './types'
 
 export const SPRING_CARD = {
   type: 'spring' as const,
@@ -96,6 +96,29 @@ export function formatRelativeTime(iso: string | null): string {
   if (absHours < 24) return `${absHours}h ago`
   const absDays = Math.round(absHours / 24)
   return `${absDays}d ago`
+}
+
+export function formatArrivalTime(iso: string | null): string | null {
+  if (!iso) return null
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return null
+  return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+}
+
+export function sortRoomsByPriority(rooms: Room[]): Room[] {
+  return [...rooms].sort((a, b) => {
+    if (a.arriving_today !== b.arriving_today) {
+      return a.arriving_today ? -1 : 1
+    }
+    if (a.arriving_today && b.arriving_today) {
+      const aTime = a.next_arrival_at ? new Date(a.next_arrival_at).getTime() : Number.MAX_SAFE_INTEGER
+      const bTime = b.next_arrival_at ? new Date(b.next_arrival_at).getTime() : Number.MAX_SAFE_INTEGER
+      if (aTime !== bTime) {
+        return aTime - bTime
+      }
+    }
+    return a.room_number.localeCompare(b.room_number)
+  })
 }
 
 export function useIsMobile(): boolean {
