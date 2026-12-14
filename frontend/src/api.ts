@@ -41,10 +41,12 @@ async function parseErrorDetail(response: Response): Promise<string> {
   }
 }
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '')
+
 async function requestJson<T>(url: string, options?: RequestInit): Promise<T> {
   let response: Response
   try {
-    response = await fetch(url, {
+    response = await fetch(`${API_BASE_URL}${url}`, {
       headers: {
         'Content-Type': 'application/json',
         ...(options?.headers ?? {}),
