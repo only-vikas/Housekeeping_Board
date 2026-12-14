@@ -1,0 +1,1 @@
+"""Housekeeping Board backend package."""
