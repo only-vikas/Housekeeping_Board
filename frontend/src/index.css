@@ -17,6 +17,12 @@
     radial-gradient(at 88% 12%, rgba(180, 83, 9, 0.04) 0px, transparent 42%);
 }
 
+/* Hide native pointer when custom housekeeping fork cursor is active on desktop */
+html.hk-custom-cursor,
+html.hk-custom-cursor * {
+  cursor: none !important;
+}
+
 /* Custom calm scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

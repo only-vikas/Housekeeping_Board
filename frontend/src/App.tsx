@@ -27,10 +27,12 @@ import {
 import { BoardSkeleton } from './components/BoardSkeleton'
 import { BookingEventsSheet } from './components/BookingEventsSheet'
 import { GuestRequestSheet } from './components/GuestRequestSheet'
+import { HousekeepingCursor } from './components/HousekeepingCursor'
 import { ReviewQueueSheet } from './components/ReviewQueueSheet'
 import { RoomCard } from './components/RoomCard'
 import { RoomDetailSheet } from './components/RoomDetailSheet'
 import { ToastStack } from './components/ToastStack'
+import { WelcomeDoorIntro } from './components/WelcomeDoorIntro'
 import type {
   BoardResponse,
   GuestRequestItem,
@@ -51,7 +53,11 @@ const COLUMNS: { status: RoomStatus; nextHint?: string }[] = [
   { status: 'ready' },
 ]
 
-export default function App() {
+interface AppProps {
+  introDurationMs?: number
+}
+
+export default function App({ introDurationMs = 3500 }: AppProps) {
   const [board, setBoard] = useState<BoardResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -426,6 +432,8 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
+      <HousekeepingCursor />
+      <WelcomeDoorIntro durationMs={introDurationMs} />
       <div className="paper-grain min-h-screen pb-24 md:pb-12">
         {/* Top Command Header */}
         <header className="sticky top-0 z-30 border-b border-stoneborder bg-linen/90 backdrop-blur-md">

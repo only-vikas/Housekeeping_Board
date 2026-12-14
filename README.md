@@ -7,6 +7,8 @@ A calm, mobile-first hotel housekeeping ledger and AI guest-request triage board
 ## Key Features
 
 ### 1. Live Room Status Board (`Occupied` · `Dirty` · `Ready`)
+- **Hotel Door Welcome Intro (< 4s):** Opens with a 3D-perspective swinging hotel room double-door and brass progress loading bar featuring lighthearted housekeeping copy, then automatically unveils the All Rooms dashboard with zero authentication or button clicks required.
+- **Interactive Housekeeping Fork Cursor:** On desktop fine-pointer devices, replaces the generic pointer with a custom fork-style housekeeping cursor (`HousekeepingCursor`) that responds tactilely to left clicks (tap & emerald ripple), right clicks (polish spin & amber pulse), and scroll up/down direction without disturbing the background UI.
 - **Desktop Ledger View:** 3-column layout mirroring how a room moves (`Occupied → Dirty → Ready`) with live counts.
 - **Mobile-First Experience:** Responsive single-column view with segmented status filter pills, 44px+ touch targets, a bottom thumb action dock (`Guest Request` & `Review`), and a drag-to-dismiss **Room Detail Bottom Sheet**.
 - **Framer Motion Choreography:** Shared-element `layoutId` transitions glide room cards smoothly across columns as statuses change, paired with spring-physics drawers, SVG checkmark path animations, and `prefers-reduced-motion` support.

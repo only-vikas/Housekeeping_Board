@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
@@ -383,7 +383,7 @@ describe('Housekeeping Board UI workflows', () => {
 
   it('loads grouped rooms and lets staff check out and mark cleaned in one tap', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    render(<App introDurationMs={0} />)
 
     expect(await screen.findByText('101')).toBeInTheDocument()
     const occupiedCol = screen.getByRole('region', { name: 'Occupied rooms' })
@@ -410,7 +410,7 @@ describe('Housekeeping Board UI workflows', () => {
 
   it('opens room detail sheet and assigns a cleaner', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    render(<App introDurationMs={0} />)
 
     const room102Card = await screen.findByRole('button', { name: /Room 102/i })
     await user.click(room102Card)
@@ -425,7 +425,7 @@ describe('Housekeeping Board UI workflows', () => {
 
   it('handles both applied AI guest requests and needs_review staff queue resolution', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    render(<App introDurationMs={0} />)
 
     await screen.findByText('101')
     // Open Guest Request sheet (desktop button)
@@ -479,7 +479,7 @@ describe('Housekeeping Board UI workflows', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     const user = userEvent.setup()
-    render(<App />)
+    render(<App introDurationMs={0} />)
 
     expect(await screen.findByText(/Unable to load the housekeeping board/i)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Try Again/i }))
@@ -488,7 +488,7 @@ describe('Housekeeping Board UI workflows', () => {
 
   it('filters columns by status, completes cleaning task inside room detail sheet, and replays booking events', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    render(<App introDurationMs={0} />)
 
     await screen.findByText('101')
 
@@ -523,7 +523,7 @@ describe('Housekeeping Board UI workflows', () => {
 
   it('shows Arriving Today priority filter and lets staff toggle arrival priority', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    render(<App introDurationMs={0} />)
 
     expect(await screen.findByText(/Arriving today/i)).toBeInTheDocument()
 
@@ -543,5 +543,59 @@ describe('Housekeeping Board UI workflows', () => {
     await waitFor(() => {
       expect(within(detailDialog).getByRole('button', { name: /Arriving Today ✓/i })).toBeInTheDocument()
     })
+  })
+
+  it('plays the hotel door welcome intro with witty loading bar and auto-opens dashboard', async () => {
+    render(<App introDurationMs={180} />)
+
+    // Welcome screen & witty hotel copy appear immediately with no click needed
+    expect(screen.getByRole('status', { name: /Opening Housekeeping Board/i })).toBeInTheDocument()
+    expect(screen.getByText(/Fresh sheets,/i)).toBeInTheDocument()
+
+    // Automatically transitions away to reveal All Rooms board under 5s
+    await waitFor(
+      () => {
+        expect(
+          screen.queryByRole('status', { name: /Opening Housekeeping Board/i }),
+        ).not.toBeInTheDocument()
+      },
+      { timeout: 2000 },
+    )
+    expect(await screen.findByText('101')).toBeInTheDocument()
+  })
+
+  it('activates housekeeping fork cursor on desktop and responds to clicks and scrolling', async () => {
+    const origMatchMedia = window.matchMedia
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes('pointer: fine'),
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }))
+
+    try {
+      render(<App introDurationMs={0} />)
+      const cursorLayer = await screen.findByTestId('housekeeping-cursor')
+      expect(cursorLayer).toBeInTheDocument()
+
+      fireEvent.mouseMove(window, { clientX: 120, clientY: 160 })
+      fireEvent.mouseDown(window, { button: 0, clientX: 120, clientY: 160 })
+      expect(cursorLayer).toHaveAttribute('data-click-state', 'left')
+
+      fireEvent.contextMenu(window, { clientX: 140, clientY: 180 })
+      expect(cursorLayer).toHaveAttribute('data-click-state', 'right')
+
+      fireEvent.wheel(window, { deltaY: 120 })
+      expect(cursorLayer).toHaveAttribute('data-scroll-dir', 'down')
+
+      fireEvent.wheel(window, { deltaY: -120 })
+      expect(cursorLayer).toHaveAttribute('data-scroll-dir', 'up')
+    } finally {
+      window.matchMedia = origMatchMedia
+    }
   })
 })
